@@ -6,8 +6,13 @@ import WindowBox from '../../components/WindowBox'
 import NoBorderWindowBox from '../../components/NoBorderWindowBox'
 import './leaderboard80s.css'
 import { format } from 'date-fns'
+import GuestSubmit from '../../components/GuestSubmit'
+import CrtScoreboard from '../../components/CrtScoreboard'
+import { useScores } from '../../hooks/useScores'
 
 const Ice: React.FC = () => {
+  const { scores, loading, error } = useScores()
+
   //IcePlayer
   const [playing, setPlaying] = useState(false)
   const [audio, SetAudio] = useState<HTMLAudioElement | null>(null)
@@ -66,23 +71,7 @@ const Ice: React.FC = () => {
       <div className='h-screen'>
         <div className='grid md:grid-cols-2'>
           <div className='p-4'>
-            <WindowBox title='ICE Leaderboard'>
-              <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-                <ul className="leaderboard-list orbitron-font" style={{ flex: 1, minHeight: 0 }}>
-                  <li>1. Christian 4,84</li>
-                  <li>2. Robin 4,91</li>
-                  <li>3. Slinning 6,66</li>
-                  <li>4. André 6,58</li>
-                  <li>5. Jaran 6,96</li>
-                  <li>6. Bendik 7.28</li>
-                  <li>7. Johan 7.95</li>
-                  <li>8. Marius 9,91</li>
-                  <li>9. Jonathan 13,51</li>
-                  <li>10. Anndrea 20,45</li>
-                  <li>11. Ida 22,79</li>
-                </ul>
-              </div>
-            </WindowBox>
+            <CrtScoreboard scores={scores} loading={loading} error={error} />
           </div>
           <div className='p-4'>
             <NoBorderWindowBox title='IcePlayer' className='!h-[550px]'>
@@ -139,6 +128,7 @@ const Ice: React.FC = () => {
                   Reset
                 </button>
               </div>
+              <GuestSubmit stopwatchSeconds={time.getTime() / 1000} running={running} />
             </div>
           </WindowBox>
         </div>
