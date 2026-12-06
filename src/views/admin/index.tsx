@@ -11,6 +11,9 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  onSnapshot,
+  orderBy,
+  query,
   serverTimestamp,
   updateDoc,
   writeBatch,
@@ -46,7 +49,8 @@ function useAdminAuth(): AuthState {
 
   useEffect(() => {
     return onAuthStateChanged(auth, async (user) => {
-      if (!user) return setState({ status: 'signedOut' })
+      // guests are signed in anonymously by the public submit form - not admins
+      if (!user || user.isAnonymous) return setState({ status: 'signedOut' })
       setState({ status: 'loading' })
       try {
         const snap = await getDoc(doc(db, 'admins', user.uid))
@@ -110,6 +114,86 @@ function ScoreRow({ score, rank }: { score: Score; rank: number }) {
   )
 }
 
+interface Submission {
+  id: string
+  name: string
+  time: number
+}
+
+function PendingSubmissions() {
+  const [items, setItems] = useState<Submission[]>([])
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const q = query(collection(db, 'submissions'), orderBy('createdAt', 'asc'))
+    return onSnapshot(
+      q,
+      (snap) =>
+        setItems(snap.docs.map((d) => ({ id: d.id, name: d.data().name, time: d.data().time }))),
+      (err) => setError(err.message),
+    )
+  }, [])
+
+  async function approve(s: Submission) {
+    try {
+      // atomically publish to the board and remove from the queue
+      const batch = writeBatch(db)
+      batch.set(doc(collection(db, 'scores')), {
+        name: s.name,
+        time: s.time,
+        createdAt: serverTimestamp(),
+      })
+      batch.delete(doc(db, 'submissions', s.id))
+      await batch.commit()
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
+  async function reject(s: Submission) {
+    try {
+      await deleteDoc(doc(db, 'submissions', s.id))
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
+  async function rejectAll() {
+    if (!confirm(`Reject all ${items.length} pending submissions?`)) return
+    try {
+      const batch = writeBatch(db)
+      items.slice(0, 500).forEach((s) => batch.delete(doc(db, 'submissions', s.id)))
+      await batch.commit()
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
+  return (
+    <div className='mb-6'>
+      <div className='flex items-center justify-between mb-2'>
+        <h3>Pending submissions ({items.length})</h3>
+        {items.length > 1 && <button className='btn' onClick={rejectAll}>Reject all</button>}
+      </div>
+      {error && <p className='text-red-400 mb-2'>{error}</p>}
+      {items.length === 0 ? (
+        <p className='opacity-70'>Nothing waiting for approval.</p>
+      ) : (
+        <ul className='leaderboard-list orbitron-font'>
+          {items.map((s) => (
+            <li key={s.id} className='flex items-center gap-2'>
+              <span className='flex-1'>{s.name}</span>
+              <span className='w-24'>{formatTime(s.time)}</span>
+              <button className='btn' onClick={() => approve(s)}>Approve</button>
+              <button className='btn' onClick={() => reject(s)}>Reject</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 function AdminPanel({ user }: { user: User }) {
   const { scores, loading, error: loadError } = useScores()
   const [name, setName] = useState('')
@@ -153,6 +237,8 @@ function AdminPanel({ user }: { user: User }) {
         <span>Signed in as {user.email}</span>
         <button className='btn' onClick={() => signOut(auth)}>Sign out</button>
       </div>
+
+      <PendingSubmissions />
 
       <form onSubmit={add} className='flex gap-2 mb-4'>
         <input

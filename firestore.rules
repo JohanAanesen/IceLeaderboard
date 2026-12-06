@@ -26,6 +26,26 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Guest submissions: anyone may create one (validated), nobody but admins
+    // may read, edit or delete. Admins approve by copying into /scores.
+    match /submissions/{submissionId} {
+      // Visitors sign in anonymously; the doc id MUST be their uid, and updates are
+      // forbidden, so each visitor can have at most ONE pending submission until an
+      // admin approves or rejects it.
+      allow create: if request.auth != null
+        && submissionId == request.auth.uid
+        && request.resource.data.keys().hasOnly(['name', 'time', 'createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 30
+        && request.resource.data.time is number
+        && request.resource.data.time >= 1
+        && request.resource.data.time <= 600
+        && request.resource.data.createdAt == request.time;
+      allow read, delete: if isAdmin();
+      allow update: if false;
+    }
+
     // A signed-in user may only check whether they themselves are an admin.
     match /admins/{uid} {
       allow read: if request.auth != null && request.auth.uid == uid;

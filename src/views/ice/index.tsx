@@ -6,7 +6,9 @@ import WindowBox from '../../components/WindowBox'
 import NoBorderWindowBox from '../../components/NoBorderWindowBox'
 import './leaderboard80s.css'
 import { format } from 'date-fns'
-import { formatTime, useScores } from '../../hooks/useScores'
+import GuestSubmit from '../../components/GuestSubmit'
+import CrtScoreboard from '../../components/CrtScoreboard'
+import { useScores } from '../../hooks/useScores'
 
 const Ice: React.FC = () => {
   const { scores, loading, error } = useScores()
@@ -69,19 +71,7 @@ const Ice: React.FC = () => {
       <div className='h-screen'>
         <div className='grid md:grid-cols-2'>
           <div className='p-4'>
-            <WindowBox title='ICE Leaderboard'>
-              <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-                <ul className="leaderboard-list orbitron-font" style={{ flex: 1, minHeight: 0 }}>
-                  {loading && <li>Loading…</li>}
-                  {error && <li>Could not load scores</li>}
-                  {scores.map((s, i) => (
-                    <li key={s.id}>
-                      {i + 1}. {s.name} {formatTime(s.time)}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </WindowBox>
+            <CrtScoreboard scores={scores} loading={loading} error={error} />
           </div>
           <div className='p-4'>
             <NoBorderWindowBox title='IcePlayer' className='!h-[550px]'>
@@ -138,6 +128,7 @@ const Ice: React.FC = () => {
                   Reset
                 </button>
               </div>
+              <GuestSubmit stopwatchSeconds={time.getTime() / 1000} />
             </div>
           </WindowBox>
         </div>
