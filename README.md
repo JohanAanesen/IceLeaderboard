@@ -124,5 +124,4 @@ through. Before opening a PR, make sure `npm run build` passes.
 
 ## License
 
-No license has been chosen yet. Until one is added, all rights are reserved by the author. If you'd like to use or
-contribute to this project, please open an issue.
+[MIT](LICENSE) © 2026 Johan Aanesen
