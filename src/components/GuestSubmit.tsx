@@ -1,4 +1,4 @@
-import { FormEvent, useState } from 'react'
+import { FormEvent, useEffect, useRef, useState } from 'react'
 import { signInAnonymously } from 'firebase/auth'
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore'
 import { auth, db } from '../firebase'
@@ -8,8 +8,26 @@ import { formatTime, parseTime } from '../hooks/useScores'
 // so the rules allow only one pending submission per visitor.
 // Guests can only *create* a document in `submissions`. They can't read it back,
 // and nothing shows on the board until an admin approves it at /admin.
-export default function GuestSubmit({ stopwatchSeconds }: { stopwatchSeconds: number }) {
-  const [name, setName] = useState('')
+const NAME_KEY = 'ice-guest-name'
+const loadName = () => {
+  try {
+    return localStorage.getItem(NAME_KEY) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+export default function GuestSubmit({
+  stopwatchSeconds,
+  running,
+}: {
+  stopwatchSeconds: number
+  running: boolean
+}) {
+  const [name, setName] = useState(loadName)
+  const nameRef = useRef<HTMLInputElement>(null)
+  // true while the time field holds a value that came from the stopwatch (not typed)
+  const [fromStopwatch, setFromStopwatch] = useState(false)
   const [time, setTime] = useState('')
   const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle')
   const [message, setMessage] = useState('')
@@ -44,9 +62,31 @@ export default function GuestSubmit({ stopwatchSeconds }: { stopwatchSeconds: nu
   function sent() {
     setStatus('sent')
     setMessage('Submitted! An admin has to approve it before it shows on the board.')
-    setName('')
+    try {
+      localStorage.setItem(NAME_KEY, name.trim())
+    } catch {
+      /* private mode etc. - remembering the name is optional */
+    }
     setTime('')
+    setFromStopwatch(false)
   }
+
+  // When the stopwatch is stopped with a real time, offer it for submission right away.
+  useEffect(() => {
+    if (running) return
+    if (stopwatchSeconds >= 1) {
+      setTime(formatTime(stopwatchSeconds))
+      setFromStopwatch(true)
+      setStatus('idle')
+      setMessage('')
+      nameRef.current?.focus()
+    } else if (fromStopwatch) {
+      // stopwatch was reset
+      setTime('')
+      setFromStopwatch(false)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [running, stopwatchSeconds])
 
   function fail(msg: string) {
     setStatus('error')
@@ -55,7 +95,13 @@ export default function GuestSubmit({ stopwatchSeconds }: { stopwatchSeconds: nu
 
   return (
     <form onSubmit={submit} className='mt-4 flex flex-wrap items-center justify-center gap-2'>
+      {fromStopwatch && status !== 'sent' && (
+        <p className='w-full text-center'>
+          ⏱ Your time: <strong>{time}s</strong>. Enter your name and submit it!
+        </p>
+      )}
       <input
+        ref={nameRef}
         className='text-black px-2 py-1 w-40'
         placeholder='Your name'
         maxLength={30}
@@ -67,7 +113,10 @@ export default function GuestSubmit({ stopwatchSeconds }: { stopwatchSeconds: nu
         placeholder='Time (4,84)'
         inputMode='decimal'
         value={time}
-        onChange={(e) => setTime(e.target.value)}
+        onChange={(e) => {
+          setTime(e.target.value)
+          setFromStopwatch(false)
+        }}
       />
       <input
         tabIndex={-1}
@@ -78,15 +127,7 @@ export default function GuestSubmit({ stopwatchSeconds }: { stopwatchSeconds: nu
         onChange={(e) => setHoney(e.target.value)}
         style={{ position: 'absolute', left: '-9999px', width: 1, height: 1, opacity: 0 }}
       />
-      <button
-        type='button'
-        className='btn'
-        disabled={stopwatchSeconds <= 0}
-        onClick={() => setTime(formatTime(stopwatchSeconds))}
-      >
-        Use stopwatch
-      </button>
-      <button type='submit' className='btn' disabled={status === 'sending'}>
+      <button type='submit' className='btn' disabled={status === 'sending' || running}>
         Submit score
       </button>
       {message && (

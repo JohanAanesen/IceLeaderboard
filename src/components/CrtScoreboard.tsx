@@ -90,8 +90,8 @@ export default function CrtScoreboard({
      <div className='crt-panel'>
        <span className='crt-brand'>ICEVISION</span>
        <span className='crt-vents' />
-       <span className='crt-knob' />
-       <span className='crt-knob' />
+       <span className='crt-knob k1' />
+       <span className='crt-knob k2' />
        <span className='crt-led' title='power' />
      </div>
     </div>

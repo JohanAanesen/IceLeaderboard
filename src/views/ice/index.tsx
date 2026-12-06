@@ -128,7 +128,7 @@ const Ice: React.FC = () => {
                   Reset
                 </button>
               </div>
-              <GuestSubmit stopwatchSeconds={time.getTime() / 1000} />
+              <GuestSubmit stopwatchSeconds={time.getTime() / 1000} running={running} />
             </div>
           </WindowBox>
         </div>
