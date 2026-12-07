@@ -26,12 +26,33 @@ export default function GuestSubmit({
 }) {
   const [name, setName] = useState(loadName)
   const nameRef = useRef<HTMLInputElement>(null)
-  // true while the time field holds a value that came from the stopwatch (not typed)
-  const [fromStopwatch, setFromStopwatch] = useState(false)
-  const [time, setTime] = useState('')
+  // What the visitor typed into the time field. null = not edited, so the field shows
+  // the stopwatch time (if one is stopped) instead.
+  const [typed, setTyped] = useState<string | null>(null)
+  const [seenSeconds, setSeenSeconds] = useState(0)
   const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle')
   const [message, setMessage] = useState('')
   const [honey, setHoney] = useState('') // honeypot: real users never see or fill this
+
+  const fromStopwatch = typed === null && !running && stopwatchSeconds >= 1
+  const time = typed ?? (fromStopwatch ? formatTime(stopwatchSeconds) : '')
+
+  // A freshly stopped (or reset) stopwatch time arrived: forget any typed override and the
+  // previous result message. (Adjusting state while rendering, as the React docs recommend
+  // for state that depends on changing props.)
+  if (!running && stopwatchSeconds !== seenSeconds) {
+    setSeenSeconds(stopwatchSeconds)
+    if (stopwatchSeconds >= 1) {
+      setTyped(null)
+      setStatus('idle')
+      setMessage('')
+    }
+  }
+
+  // Jump straight to the name field when a time is ready to submit.
+  useEffect(() => {
+    if (!running && stopwatchSeconds >= 1) nameRef.current?.focus()
+  }, [running, stopwatchSeconds])
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -67,26 +88,8 @@ export default function GuestSubmit({
     } catch {
       /* private mode etc. - remembering the name is optional */
     }
-    setTime('')
-    setFromStopwatch(false)
+    setTyped('')
   }
-
-  // When the stopwatch is stopped with a real time, offer it for submission right away.
-  useEffect(() => {
-    if (running) return
-    if (stopwatchSeconds >= 1) {
-      setTime(formatTime(stopwatchSeconds))
-      setFromStopwatch(true)
-      setStatus('idle')
-      setMessage('')
-      nameRef.current?.focus()
-    } else if (fromStopwatch) {
-      // stopwatch was reset
-      setTime('')
-      setFromStopwatch(false)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [running, stopwatchSeconds])
 
   function fail(msg: string) {
     setStatus('error')
@@ -113,10 +116,7 @@ export default function GuestSubmit({
         placeholder='Time (4,84)'
         inputMode='decimal'
         value={time}
-        onChange={(e) => {
-          setTime(e.target.value)
-          setFromStopwatch(false)
-        }}
+        onChange={(e) => setTyped(e.target.value)}
       />
       <input
         tabIndex={-1}

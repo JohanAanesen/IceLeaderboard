@@ -15,18 +15,15 @@ const Ice: React.FC = () => {
 
   //IcePlayer
   const [playing, setPlaying] = useState(false)
-  const [audio, SetAudio] = useState<HTMLAudioElement | null>(null)
+  const [audio] = useState(() => new Audio(icemp3))
   const Playit = () => {
     setPlaying(true)
-    audio && audio.play()
+    audio.play()
   }
   const Stopit = () => {
     setPlaying(false)
-    audio && audio.pause()
+    audio.pause()
   }
-  useEffect(() => {
-    SetAudio(new Audio(icemp3))
-  }, [])
 
   //Stopwatch
   const [time, setTime] = useState(new Date(0))
@@ -74,7 +71,7 @@ const Ice: React.FC = () => {
             <CrtScoreboard scores={scores} loading={loading} error={error} />
           </div>
           <div className='p-4'>
-            <NoBorderWindowBox title='IcePlayer' className='!h-[550px]'>
+            <NoBorderWindowBox title='IcePlayer' className='h-[550px]!'>
               <div className='wave absolute' />
               <div className='absolute inset-0 flex justify-center items-center'>
                 <div className='spinner-wrapper'>
